@@ -67,7 +67,7 @@ export class AuthController {
   }
 
   @Get('profile')
-  @ApiBearerAuth()
+  @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary: 'Get current user profile',
     description: 'Returns the authenticated user profile information from JWT token',
