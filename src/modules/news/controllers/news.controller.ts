@@ -16,6 +16,8 @@ import { NewsService } from '../services/news.service';
 import { CreateNewsDto } from '../dto/create-news.dto';
 import { UpdateNewsDto } from '../dto/update-news.dto';
 import { NewsResponseDto } from '../dto/news-response.dto';
+import { GetNewsFilterDto } from '../dto/get-news-filter.dto';
+import { PaginatedNewsResponseDto } from '../dto/paginated-news-response.dto';
 
 @Controller('news')
 export class NewsController {
@@ -23,11 +25,10 @@ export class NewsController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  async findAll(@Query('title') title?: string): Promise<NewsResponseDto[]> {
-    if (title) {
-      return this.newsService.findByTitle(title);
-    }
-    return this.newsService.findAll();
+  async findAll(
+    @Query(new ValidationPipe({ transform: true })) filterDto: GetNewsFilterDto,
+  ): Promise<PaginatedNewsResponseDto> {
+    return this.newsService.findAllPaginated(filterDto);
   }
 
   @Get(':id')
