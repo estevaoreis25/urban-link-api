@@ -34,9 +34,36 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle('Urban Link API')
-    .setDescription('RESTful API for news management system with advanced features')
+    .setDescription(
+      'RESTful API for news management system with advanced features\n\n' +
+        '## Authentication\n\n' +
+        '1. **Register** a new user via `POST /api/v1/auth/register`\n' +
+        '2. **Login** via `POST /api/v1/auth/login` to get your JWT token\n' +
+        '3. Click the **Authorize** button at the top\n' +
+        '4. Paste your token in the format: `your-token-here` (without "Bearer")\n' +
+        '5. Now you can access protected endpoints (POST, PUT, DELETE)\n\n' +
+        '## Public Endpoints\n\n' +
+        '- `GET /api/v1/news` - List all news (no auth required)\n' +
+        '- `GET /api/v1/news/{id}` - Get news by ID (no auth required)\n\n' +
+        '## Protected Endpoints\n\n' +
+        '- `POST /api/v1/news` - Create news (requires auth)\n' +
+        '- `PUT /api/v1/news/{id}` - Update news (requires auth)\n' +
+        '- `DELETE /api/v1/news/{id}` - Delete news (requires auth)',
+    )
     .setVersion('1.0')
+    .addTag('auth', 'Authentication endpoints')
     .addTag('news', 'News management endpoints')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'JWT',
+        description: 'Enter your JWT token (without Bearer prefix)',
+        in: 'header',
+      },
+      'JWT-auth',
+    )
     .addServer('http://localhost:3000', 'Local Development')
     .build();
 
