@@ -4,11 +4,23 @@ import request from 'supertest';
 import { AppModule } from '../../../src/app.module';
 import { Response } from 'supertest';
 
+interface NewsItem {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface NewsData {
+  title: string;
+  description: string;
+}
+
 let app: INestApplication;
 let createdNewsId: string;
 let response: Response;
 
-// Hooks
 export const setupApp = async () => {
   const moduleFixture: TestingModule = await Test.createTestingModule({
     imports: [AppModule],
@@ -22,9 +34,8 @@ export const teardownApp = async () => {
   await app.close();
 };
 
-// Steps for "Given"
 export const givenThereAreNewsArticlesInTheSystem = async () => {
-  // Create some test news articles
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   await request(app.getHttpServer()).post('/news').send({
     title: 'Test News Article 1',
     description: 'This is a test news article for the BDD scenario',
@@ -36,7 +47,7 @@ export const givenThereIsANewsArticleWithValidId = async () => {
     title: 'News for Search',
     description: 'This news article will be used for ID search tests',
   });
-  createdNewsId = res.body.id;
+  createdNewsId = (res.body as NewsItem).id;
 };
 
 export const givenThereIsNoNewsArticleWithId = () => {
@@ -44,7 +55,6 @@ export const givenThereIsNoNewsArticleWithId = () => {
 };
 
 export const givenIHaveValidNewsData = () => {
-  // Data prepared for creation
   return {
     title: 'New BDD News Article',
     description: 'Complete description of the news article created via BDD',
@@ -58,34 +68,114 @@ export const givenIHaveNewDataToUpdate = () => {
   };
 };
 
-// Steps for "When"
 export const whenIMakeGetRequestToNews = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   response = await request(app.getHttpServer()).get('/news');
 };
 
 export const whenIMakeGetRequestToNewsById = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   response = await request(app.getHttpServer()).get(`/news/${createdNewsId}`);
 };
 
-export const whenIMakePostRequestWithData = async (data: any) => {
+export const whenIMakePostRequestWithData = async (data: Partial<NewsData>) => {
   response = await request(app.getHttpServer()).post('/news').send(data);
-  if (response.body.id) {
-    createdNewsId = response.body.id;
+  const body = response.body as NewsItem;
+  if (body.id) {
+    createdNewsId = body.id;
   }
 };
 
-export const whenIMakePutRequestWithData = async (data: any) => {
+export const whenIMakePutRequestWithData = async (data: Partial<NewsData>) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   response = await request(app.getHttpServer()).put(`/news/${createdNewsId}`).send(data);
 };
 
 export const whenIMakeDeleteRequest = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   response = await request(app.getHttpServer()).delete(`/news/${createdNewsId}`);
 };
 
-// Steps for "Then"
+// Steps for "When" - Pagination
+export const whenIMakeGetRequestWithPagination = async (page: number, limit: number) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  response = await request(app.getHttpServer()).get(`/news?page=${page}&limit=${limit}`);
+};
+
+export const whenIMakeGetRequestWithTitleFilter = async (title: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  response = await request(app.getHttpServer()).get(`/news?title=${title}`);
+};
+
+export const whenIMakeGetRequestWithDescriptionFilter = async (description: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  response = await request(app.getHttpServer()).get(`/news?description=${description}`);
+};
+
+export const whenIMakeGetRequestWithAllFilters = async (
+  page: number,
+  limit: number,
+  title: string,
+  description: string,
+) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  response = await request(app.getHttpServer()).get(
+    `/news?page=${page}&limit=${limit}&title=${title}&description=${description}`,
+  );
+};
+
 export const thenIShouldReceiveListOfNews = () => {
   expect(response.body).toBeInstanceOf(Array);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.length).toBeGreaterThan(0);
+};
+
+export const thenIShouldReceivePaginatedResponse = () => {
+  expect(response.body).toHaveProperty('data');
+  expect(response.body).toHaveProperty('meta');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.data).toBeInstanceOf(Array);
+};
+
+export const thenMetadataShouldBeCorrect = (
+  expectedPage: number,
+  expectedLimit: number,
+  expectedTotal?: number,
+) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.meta).toHaveProperty('currentPage', expectedPage);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.meta).toHaveProperty('itemsPerPage', expectedLimit);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.meta).toHaveProperty('totalItems');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.meta).toHaveProperty('itemCount');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.meta).toHaveProperty('totalPages');
+
+  if (expectedTotal !== undefined) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    expect(response.body.meta.totalItems).toBe(expectedTotal);
+  }
+};
+
+export const thenDataArrayShouldHaveLength = (expectedLength: number) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+  expect(response.body.data).toHaveLength(expectedLength);
+};
+
+export const thenAllItemsShouldMatchTitleFilter = (titleFilter: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+  response.body.data.forEach((item: NewsItem) => {
+    expect(item.title.toLowerCase()).toContain(titleFilter.toLowerCase());
+  });
+};
+
+export const thenAllItemsShouldMatchDescriptionFilter = (descriptionFilter: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+  response.body.data.forEach((item: NewsItem) => {
+    expect(item.description.toLowerCase()).toContain(descriptionFilter.toLowerCase());
+  });
 };
 
 export const thenIShouldReceiveNewsDetails = () => {
@@ -96,12 +186,15 @@ export const thenIShouldReceiveNewsDetails = () => {
 
 export const thenNewsArticleShouldBeCreatedSuccessfully = () => {
   expect(response.body).toHaveProperty('id');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.title).toBeDefined();
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.description).toBeDefined();
 };
 
 export const thenNewsArticleShouldBeUpdatedSuccessfully = () => {
   expect(response.body).toHaveProperty('id');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.title).toBe('Updated News Article');
 };
 
@@ -118,9 +211,9 @@ export const thenIShouldReceive404Error = () => {
 };
 
 export const thenMessageShouldIndicateNewsNotFound = () => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.message).toContain('not found');
 };
 
-// Export the app for use in tests
 export const getApp = () => app;
 export const getCreatedNewsId = () => createdNewsId;

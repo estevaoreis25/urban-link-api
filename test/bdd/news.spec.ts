@@ -11,7 +11,15 @@ import {
   whenIMakePostRequestWithData,
   whenIMakePutRequestWithData,
   whenIMakeDeleteRequest,
-  thenIShouldReceiveListOfNews,
+  whenIMakeGetRequestWithPagination,
+  whenIMakeGetRequestWithTitleFilter,
+  whenIMakeGetRequestWithDescriptionFilter,
+  whenIMakeGetRequestWithAllFilters,
+  thenIShouldReceivePaginatedResponse,
+  thenMetadataShouldBeCorrect,
+  thenDataArrayShouldHaveLength,
+  thenAllItemsShouldMatchTitleFilter,
+  thenAllItemsShouldMatchDescriptionFilter,
   thenIShouldReceiveNewsDetails,
   thenNewsArticleShouldBeCreatedSuccessfully,
   thenNewsArticleShouldBeUpdatedSuccessfully,
@@ -34,8 +42,102 @@ describe('BDD: News Management', () => {
     it('should return list of news articles with status 200', async () => {
       await givenThereAreNewsArticlesInTheSystem();
       await whenIMakeGetRequestToNews();
-      thenIShouldReceiveListOfNews();
+      thenIShouldReceivePaginatedResponse();
       thenStatusCodeShouldBe(200);
+    });
+  });
+
+  describe('Scenario: List news with pagination', () => {
+    it('should return paginated results with correct metadata', async () => {
+      // Create multiple news articles for pagination
+      for (let i = 1; i <= 15; i++) {
+        await whenIMakePostRequestWithData({
+          title: `Test Article ${i}`,
+          description: `Description for test article number ${i} with enough content`,
+        });
+      }
+
+      await whenIMakeGetRequestWithPagination(1, 5);
+      thenIShouldReceivePaginatedResponse();
+      thenMetadataShouldBeCorrect(1, 5);
+      thenDataArrayShouldHaveLength(5);
+      thenStatusCodeShouldBe(200);
+    });
+
+    it('should return second page with correct pagination', async () => {
+      await whenIMakeGetRequestWithPagination(2, 5);
+      thenIShouldReceivePaginatedResponse();
+      thenMetadataShouldBeCorrect(2, 5);
+      thenStatusCodeShouldBe(200);
+    });
+
+    it('should use default pagination when no params provided', async () => {
+      await whenIMakeGetRequestToNews();
+      thenIShouldReceivePaginatedResponse();
+      thenMetadataShouldBeCorrect(1, 10);
+      thenStatusCodeShouldBe(200);
+    });
+  });
+
+  describe('Scenario: Filter news by title', () => {
+    it('should return only news matching title filter', async () => {
+      await whenIMakePostRequestWithData({
+        title: 'Breaking News Today',
+        description: 'Important breaking news about current events',
+      });
+      await whenIMakePostRequestWithData({
+        title: 'Sports Update',
+        description: 'Latest sports scores and news from around the world',
+      });
+
+      await whenIMakeGetRequestWithTitleFilter('Breaking');
+      thenIShouldReceivePaginatedResponse();
+      thenAllItemsShouldMatchTitleFilter('Breaking');
+      thenStatusCodeShouldBe(200);
+    });
+
+    it('should perform case-insensitive title search', async () => {
+      await whenIMakeGetRequestWithTitleFilter('breaking');
+      thenIShouldReceivePaginatedResponse();
+      thenAllItemsShouldMatchTitleFilter('breaking');
+      thenStatusCodeShouldBe(200);
+    });
+  });
+
+  describe('Scenario: Filter news by description', () => {
+    it('should return only news matching description filter', async () => {
+      await whenIMakeGetRequestWithDescriptionFilter('sports');
+      thenIShouldReceivePaginatedResponse();
+      thenAllItemsShouldMatchDescriptionFilter('sports');
+      thenStatusCodeShouldBe(200);
+    });
+  });
+
+  describe('Scenario: Combine filters with pagination', () => {
+    it('should apply both filters and pagination correctly', async () => {
+      await whenIMakeGetRequestWithAllFilters(1, 3, 'Test', 'article');
+      thenIShouldReceivePaginatedResponse();
+      thenMetadataShouldBeCorrect(1, 3);
+      thenAllItemsShouldMatchTitleFilter('Test');
+      thenAllItemsShouldMatchDescriptionFilter('article');
+      thenStatusCodeShouldBe(200);
+    });
+  });
+
+  describe('Scenario: Validate pagination parameters', () => {
+    it('should return 400 when page is less than 1', async () => {
+      await whenIMakeGetRequestWithPagination(0, 10);
+      thenStatusCodeShouldBe(400);
+    });
+
+    it('should return 400 when limit is less than 1', async () => {
+      await whenIMakeGetRequestWithPagination(1, 0);
+      thenStatusCodeShouldBe(400);
+    });
+
+    it('should return 400 when limit is negative', async () => {
+      await whenIMakeGetRequestWithPagination(1, -5);
+      thenStatusCodeShouldBe(400);
     });
   });
 

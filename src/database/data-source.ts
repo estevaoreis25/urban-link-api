@@ -3,11 +3,19 @@ import { config } from 'dotenv';
 import { existsSync } from 'fs';
 import { join } from 'path';
 
-const envPath = join(__dirname, '../../.env.local');
-if (existsSync(envPath)) {
-  config({ path: envPath });
+// Load test environment if NODE_ENV is test
+if (process.env.NODE_ENV === 'test') {
+  const testEnvPath = join(__dirname, '../../.env.test');
+  if (existsSync(testEnvPath)) {
+    config({ path: testEnvPath });
+  }
 } else {
-  config();
+  const envPath = join(__dirname, '../../.env.local');
+  if (existsSync(envPath)) {
+    config({ path: envPath });
+  } else {
+    config();
+  }
 }
 
 export const AppDataSource = new DataSource({
@@ -20,5 +28,5 @@ export const AppDataSource = new DataSource({
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
   synchronize: false,
-  logging: true,
+  logging: false,
 });

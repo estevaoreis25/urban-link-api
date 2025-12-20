@@ -10,7 +10,7 @@ import { NewsModule } from './modules/news/news.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '.env',
+      envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
     }),
     TypeOrmModule.forRoot({
       type: 'postgres',
@@ -21,7 +21,7 @@ import { NewsModule } from './modules/news/news.module';
       database: process.env.DATABASE_NAME,
       entities: [__dirname + '/**/*.entity{.ts,.js}'],
       synchronize: true, // Apenas para desenvolvimento! Usar migrations em produção
-      logging: process.env.NODE_ENV !== 'production',
+      logging: process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test',
     }),
     NewsModule,
   ],
