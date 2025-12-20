@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../../src/app.module';
 import { Response } from 'supertest';
+import { DataSource } from 'typeorm';
 
 interface NewsItem {
   id: string;
@@ -17,9 +18,15 @@ interface NewsData {
   description: string;
 }
 
+interface AuthResponse {
+  access_token: string;
+}
+
 let app: INestApplication;
 let createdNewsId: string;
 let response: Response;
+let authToken: string;
+let dataSource: DataSource;
 
 export const setupApp = async () => {
   const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -28,25 +35,74 @@ export const setupApp = async () => {
 
   app = moduleFixture.createNestApplication();
   await app.init();
+
+  dataSource = moduleFixture.get<DataSource>(DataSource);
+
+  // Limpar banco e criar usuário de teste
+  await cleanDatabase();
+  await createTestUser();
 };
 
 export const teardownApp = async () => {
-  await app.close();
+  await cleanDatabase();
+
+  // Fechar conexões do Redis e Database
+  if (dataSource && dataSource.isInitialized) {
+    await dataSource.destroy();
+  }
+
+  if (app) {
+    await app.close();
+  }
+};
+
+const cleanDatabase = async () => {
+  if (!dataSource) return;
+
+  await dataSource.query('DELETE FROM news');
+  await dataSource.query('DELETE FROM users');
+};
+
+const createTestUser = async () => {
+  // Registrar usuário de teste
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  await request(app.getHttpServer()).post('/auth/register').send({
+    name: 'Test User',
+    email: 'test@test.com',
+    password: 'Test@123',
+  });
+
+  // Fazer login e obter token
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  const loginResponse = await request(app.getHttpServer()).post('/auth/login').send({
+    email: 'test@test.com',
+    password: 'Test@123',
+  });
+
+  authToken = (loginResponse.body as AuthResponse).access_token;
 };
 
 export const givenThereAreNewsArticlesInTheSystem = async () => {
+  // Criar notícia com autenticação
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  await request(app.getHttpServer()).post('/news').send({
-    title: 'Test News Article 1',
-    description: 'This is a test news article for the BDD scenario',
-  });
+  await request(app.getHttpServer())
+    .post('/news')
+    .set('Authorization', `Bearer ${authToken}`)
+    .send({
+      title: 'Test News Article 1',
+      description: 'This is a test news article for the BDD scenario',
+    });
 };
 
 export const givenThereIsANewsArticleWithValidId = async () => {
-  const res = await request(app.getHttpServer()).post('/news').send({
-    title: 'News for Search',
-    description: 'This news article will be used for ID search tests',
-  });
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  const res = await request(app.getHttpServer())
+    .post('/news')
+    .set('Authorization', `Bearer ${authToken}`)
+    .send({
+      title: 'News for Search',
+      description: 'This news article will be used for ID search tests',
+    });
   createdNewsId = (res.body as NewsItem).id;
 };
 
@@ -79,7 +135,11 @@ export const whenIMakeGetRequestToNewsById = async () => {
 };
 
 export const whenIMakePostRequestWithData = async (data: Partial<NewsData>) => {
-  response = await request(app.getHttpServer()).post('/news').send(data);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  response = await request(app.getHttpServer())
+    .post('/news')
+    .set('Authorization', `Bearer ${authToken}`)
+    .send(data);
   const body = response.body as NewsItem;
   if (body.id) {
     createdNewsId = body.id;
@@ -88,12 +148,17 @@ export const whenIMakePostRequestWithData = async (data: Partial<NewsData>) => {
 
 export const whenIMakePutRequestWithData = async (data: Partial<NewsData>) => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  response = await request(app.getHttpServer()).put(`/news/${createdNewsId}`).send(data);
+  response = await request(app.getHttpServer())
+    .put(`/news/${createdNewsId}`)
+    .set('Authorization', `Bearer ${authToken}`)
+    .send(data);
 };
 
 export const whenIMakeDeleteRequest = async () => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  response = await request(app.getHttpServer()).delete(`/news/${createdNewsId}`);
+  response = await request(app.getHttpServer())
+    .delete(`/news/${createdNewsId}`)
+    .set('Authorization', `Bearer ${authToken}`);
 };
 
 // Steps for "When" - Pagination
@@ -162,6 +227,11 @@ export const thenMetadataShouldBeCorrect = (
 export const thenDataArrayShouldHaveLength = (expectedLength: number) => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   expect(response.body.data).toHaveLength(expectedLength);
+};
+
+export const cleanNewsDatabase = async () => {
+  if (!dataSource) return;
+  await dataSource.query('DELETE FROM news');
 };
 
 export const thenAllItemsShouldMatchTitleFilter = (titleFilter: string) => {

@@ -27,6 +27,7 @@ import {
   thenStatusCodeShouldBe,
   thenIShouldReceive404Error,
   thenMessageShouldIndicateNewsNotFound,
+  cleanNewsDatabase,
 } from './steps/news.steps';
 
 describe('BDD: News Management', () => {
@@ -39,6 +40,10 @@ describe('BDD: News Management', () => {
   });
 
   describe('Scenario: List all news', () => {
+    beforeEach(async () => {
+      await cleanNewsDatabase();
+    });
+
     it('should return list of news articles with status 200', async () => {
       await givenThereAreNewsArticlesInTheSystem();
       await whenIMakeGetRequestToNews();
@@ -48,12 +53,16 @@ describe('BDD: News Management', () => {
   });
 
   describe('Scenario: List news with pagination', () => {
+    beforeEach(async () => {
+      await cleanNewsDatabase();
+    });
+
     it('should return paginated results with correct metadata', async () => {
-      // Create multiple news articles for pagination
+      // Criar exatamente 15 notícias para o teste
       for (let i = 1; i <= 15; i++) {
         await whenIMakePostRequestWithData({
-          title: `Test Article ${i}`,
-          description: `Description for test article number ${i} with enough content`,
+          title: `Pagination Test Article ${i}`,
+          description: `Description for pagination test article number ${i} with enough content`,
         });
       }
 
@@ -80,6 +89,10 @@ describe('BDD: News Management', () => {
   });
 
   describe('Scenario: Filter news by title', () => {
+    beforeEach(async () => {
+      await cleanNewsDatabase();
+    });
+
     it('should return only news matching title filter', async () => {
       await whenIMakePostRequestWithData({
         title: 'Breaking News Today',
@@ -105,7 +118,16 @@ describe('BDD: News Management', () => {
   });
 
   describe('Scenario: Filter news by description', () => {
+    beforeEach(async () => {
+      await cleanNewsDatabase();
+    });
+
     it('should return only news matching description filter', async () => {
+      await whenIMakePostRequestWithData({
+        title: 'Sports News',
+        description: 'Latest sports scores and updates',
+      });
+
       await whenIMakeGetRequestWithDescriptionFilter('sports');
       thenIShouldReceivePaginatedResponse();
       thenAllItemsShouldMatchDescriptionFilter('sports');
@@ -114,7 +136,19 @@ describe('BDD: News Management', () => {
   });
 
   describe('Scenario: Combine filters with pagination', () => {
+    beforeEach(async () => {
+      await cleanNewsDatabase();
+    });
+
     it('should apply both filters and pagination correctly', async () => {
+      // Criar notícias que correspondem aos filtros
+      for (let i = 1; i <= 5; i++) {
+        await whenIMakePostRequestWithData({
+          title: `Test Article ${i}`,
+          description: `This is article number ${i} with test content`,
+        });
+      }
+
       await whenIMakeGetRequestWithAllFilters(1, 3, 'Test', 'article');
       thenIShouldReceivePaginatedResponse();
       thenMetadataShouldBeCorrect(1, 3);
