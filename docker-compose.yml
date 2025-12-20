@@ -15,8 +15,12 @@ services:
       - DATABASE_USER=${DATABASE_USER}
       - DATABASE_PASSWORD=${DATABASE_PASSWORD}
       - DATABASE_NAME=${DATABASE_NAME}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     depends_on:
       database:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - urban-link-network
@@ -45,10 +49,29 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:alpine
+    container_name: urban-link-redis
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    networks:
+      - urban-link-network
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis_data:/data
+
 volumes:
   postgres_data:
     driver: local
     name: urban_link_postgres_data
+  redis_data:
+    driver: local
+    name: urban_link_redis_data
 
 networks:
   urban-link-network:

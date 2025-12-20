@@ -5,18 +5,34 @@ import { UpdateNewsDto } from '../dto/update-news.dto';
 import { NewsResponseDto } from '../dto/news-response.dto';
 import { GetNewsFilterDto } from '../dto/get-news-filter.dto';
 import { PaginatedNewsResponseDto } from '../dto/paginated-news-response.dto';
+import { CacheService } from '../../../common/services/cache.service';
 
 @Injectable()
 export class NewsService {
-  constructor(private readonly newsRepository: NewsRepository) {}
+  private readonly CACHE_KEY = 'news:list';
+  private readonly CACHE_TTL = 300000; // 5 minutes
+
+  constructor(
+    private readonly newsRepository: NewsRepository,
+    private readonly cacheService: CacheService,
+  ) {}
 
   async findAll(): Promise<NewsResponseDto[]> {
     const news = await this.newsRepository.findAllActive();
     return news.map((item) => new NewsResponseDto(item));
   }
 
-  async findAllPaginated(filterDto: GetNewsFilterDto): Promise<PaginatedNewsResponseDto> {
+  async findAllPaginated(
+    filterDto: GetNewsFilterDto,
+  ): Promise<{ data: PaginatedNewsResponseDto; fromCache: boolean }> {
     const { page = 1, limit = 10, title, description } = filterDto;
+
+    const cacheKey = `${this.CACHE_KEY}:${page}:${limit}:${title || 'all'}:${description || 'all'}`;
+    const cachedData = await this.cacheService.get<PaginatedNewsResponseDto>(cacheKey);
+
+    if (cachedData) {
+      return { data: cachedData, fromCache: true };
+    }
 
     const { data, total } = await this.newsRepository.findAllPaginated(
       page,
@@ -26,8 +42,10 @@ export class NewsService {
     );
 
     const newsResponseDtos = data.map((item) => new NewsResponseDto(item));
+    const result = new PaginatedNewsResponseDto(newsResponseDtos, total, page, limit);
+    await this.cacheService.set(cacheKey, result, this.CACHE_TTL);
 
-    return new PaginatedNewsResponseDto(newsResponseDtos, total, page, limit);
+    return { data: result, fromCache: false };
   }
 
   async findOne(id: string): Promise<NewsResponseDto> {
@@ -48,6 +66,8 @@ export class NewsService {
   async create(createNewsDto: CreateNewsDto): Promise<NewsResponseDto> {
     const news = this.newsRepository.create(createNewsDto);
     const savedNews = await this.newsRepository.save(news);
+    await this.cacheService.deletePattern(`${this.CACHE_KEY}:*`);
+
     return new NewsResponseDto(savedNews);
   }
 
@@ -60,6 +80,8 @@ export class NewsService {
 
     Object.assign(news, updateNewsDto);
     const updatedNews = await this.newsRepository.save(news);
+    await this.cacheService.deletePattern(`${this.CACHE_KEY}:*`);
+
     return new NewsResponseDto(updatedNews);
   }
 
@@ -71,5 +93,6 @@ export class NewsService {
     }
 
     await this.newsRepository.remove(news);
+    await this.cacheService.deletePattern(`${this.CACHE_KEY}:*`);
   }
 }

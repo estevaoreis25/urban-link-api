@@ -11,7 +11,9 @@ import {
   HttpStatus,
   ValidationPipe,
   UsePipes,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
 import { NewsService } from '../services/news.service';
 import { CreateNewsDto } from '../dto/create-news.dto';
@@ -30,7 +32,8 @@ export class NewsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'List all news articles',
-    description: 'Retrieve a paginated list of news articles with optional filters',
+    description:
+      'Retrieve a paginated list of news articles with optional filters. Cached for 5 minutes.',
   })
   @ApiResponse({
     status: 200,
@@ -44,8 +47,11 @@ export class NewsController {
   })
   async findAll(
     @Query(new ValidationPipe({ transform: true })) filterDto: GetNewsFilterDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<PaginatedNewsResponseDto> {
-    return this.newsService.findAllPaginated(filterDto);
+    const { data, fromCache } = await this.newsService.findAllPaginated(filterDto);
+    res.setHeader('X-Cache', fromCache ? 'HIT' : 'MISS');
+    return data;
   }
 
   @Get(':id')
