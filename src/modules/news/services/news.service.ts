@@ -49,7 +49,10 @@ export class NewsService {
   }
 
   async findOne(id: string): Promise<NewsResponseDto> {
-    const news = await this.newsRepository.findOneBy({ id });
+    const news = await this.newsRepository.findOne({
+      where: { id },
+      relations: ['user'],
+    });
 
     if (!news) {
       throw new NotFoundException(`News with ID ${id} not found`);
@@ -75,7 +78,10 @@ export class NewsService {
   }
 
   async update(id: string, updateNewsDto: UpdateNewsDto, userId: string): Promise<NewsResponseDto> {
-    const news = await this.newsRepository.findOneBy({ id });
+    const news = await this.newsRepository.findOne({
+      where: { id },
+      relations: ['user'],
+    });
 
     if (!news) {
       throw new NotFoundException(`News with ID ${id} not found`);
@@ -93,7 +99,10 @@ export class NewsService {
   }
 
   async remove(id: string, userId: string): Promise<void> {
-    const news = await this.newsRepository.findOneBy({ id });
+    const news = await this.newsRepository.findOne({
+      where: { id },
+      relations: ['user'],
+    });
 
     if (!news) {
       throw new NotFoundException(`News with ID ${id} not found`);
