@@ -1,7 +1,6 @@
 import { CacheModuleOptions, CacheOptionsFactory } from '@nestjs/cache-manager';
 import { Injectable, Logger } from '@nestjs/common';
 import { redisStore } from 'cache-manager-redis-yet';
-import { RedisClientOptions } from 'redis';
 
 @Injectable()
 export class CacheConfigService implements CacheOptionsFactory {
@@ -18,20 +17,20 @@ export class CacheConfigService implements CacheOptionsFactory {
           port: redisPort,
         },
         ttl: 300000,
-      } as RedisClientOptions);
+      });
 
       this.logger.log(`✅ Redis cache configured at ${redisHost}:${redisPort}`);
 
       return {
-        store: store as any,
+        store: () => store,
         ttl: 300000,
         max: 100,
       };
     } catch (error) {
-      this.logger.error(`❌ Failed to connect to Redis: ${error.message}`);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`❌ Failed to connect to Redis: ${errorMessage}`);
       this.logger.warn('⚠️  Falling back to in-memory cache');
 
-      // Fallback to in-memory cache if Redis is unavailable
       return {
         ttl: 300000,
         max: 100,
