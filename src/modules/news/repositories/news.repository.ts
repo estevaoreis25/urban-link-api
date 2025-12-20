@@ -11,6 +11,7 @@ export class NewsRepository extends Repository<News> implements INewsRepository 
 
   async findAllActive(): Promise<News[]> {
     return this.find({
+      relations: ['user'],
       order: {
         createdAt: 'DESC',
       },
@@ -22,6 +23,7 @@ export class NewsRepository extends Repository<News> implements INewsRepository 
       where: {
         title: Like(`%${title}%`),
       },
+      relations: ['user'],
       order: {
         createdAt: 'DESC',
       },
@@ -34,7 +36,7 @@ export class NewsRepository extends Repository<News> implements INewsRepository 
     title?: string,
     description?: string,
   ): Promise<PaginatedNewsResult> {
-    const queryBuilder = this.createQueryBuilder('news');
+    const queryBuilder = this.createQueryBuilder('news').leftJoinAndSelect('news.user', 'user');
 
     // Apply filters if provided (case-insensitive LIKE)
     if (title) {
