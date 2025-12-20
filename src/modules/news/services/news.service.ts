@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { NewsRepository } from '../repositories/news.repository';
 import { CreateNewsDto } from '../dto/create-news.dto';
 import { UpdateNewsDto } from '../dto/update-news.dto';
@@ -63,19 +63,26 @@ export class NewsService {
     return news.map((item) => new NewsResponseDto(item));
   }
 
-  async create(createNewsDto: CreateNewsDto): Promise<NewsResponseDto> {
-    const news = this.newsRepository.create(createNewsDto);
+  async create(createNewsDto: CreateNewsDto, userId: string): Promise<NewsResponseDto> {
+    const news = this.newsRepository.create({
+      ...createNewsDto,
+      userId,
+    });
     const savedNews = await this.newsRepository.save(news);
     await this.cacheService.deletePattern(`${this.CACHE_KEY}:*`);
 
     return new NewsResponseDto(savedNews);
   }
 
-  async update(id: string, updateNewsDto: UpdateNewsDto): Promise<NewsResponseDto> {
+  async update(id: string, updateNewsDto: UpdateNewsDto, userId: string): Promise<NewsResponseDto> {
     const news = await this.newsRepository.findOneBy({ id });
 
     if (!news) {
       throw new NotFoundException(`News with ID ${id} not found`);
+    }
+
+    if (news.userId !== userId) {
+      throw new ForbiddenException('You can only update your own news');
     }
 
     Object.assign(news, updateNewsDto);
@@ -85,11 +92,15 @@ export class NewsService {
     return new NewsResponseDto(updatedNews);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, userId: string): Promise<void> {
     const news = await this.newsRepository.findOneBy({ id });
 
     if (!news) {
       throw new NotFoundException(`News with ID ${id} not found`);
+    }
+
+    if (news.userId !== userId) {
+      throw new ForbiddenException('You can only delete your own news');
     }
 
     await this.newsRepository.remove(news);

@@ -14,8 +14,17 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBody,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { NewsService } from '../services/news.service';
+import { Public } from '../../auth/decorators/public.decorator';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { CreateNewsDto } from '../dto/create-news.dto';
 import { UpdateNewsDto } from '../dto/update-news.dto';
 import { NewsResponseDto } from '../dto/news-response.dto';
@@ -28,6 +37,7 @@ import { ErrorResponseDto } from '../../../common/dto/error-response.dto';
 export class NewsController {
   constructor(private readonly newsService: NewsService) {}
 
+  @Public()
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -54,6 +64,7 @@ export class NewsController {
     return data;
   }
 
+  @Public()
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -79,12 +90,13 @@ export class NewsController {
     return this.newsService.findOne(id);
   }
 
+  @ApiBearerAuth('JWT-auth')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   @ApiOperation({
     summary: 'Create a new news article',
-    description: 'Create a new news article with title and description',
+    description: 'Create a new news article with title and description. Requires authentication.',
   })
   @ApiBody({
     type: CreateNewsDto,
@@ -100,16 +112,25 @@ export class NewsController {
     description: 'Bad Request - Validation failed',
     type: ErrorResponseDto,
   })
-  async create(@Body() createNewsDto: CreateNewsDto): Promise<NewsResponseDto> {
-    return this.newsService.create(createNewsDto);
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - JWT token missing or invalid',
+    type: ErrorResponseDto,
+  })
+  async create(
+    @Body() createNewsDto: CreateNewsDto,
+    @CurrentUser('sub') userId: string,
+  ): Promise<NewsResponseDto> {
+    return this.newsService.create(createNewsDto, userId);
   }
 
+  @ApiBearerAuth('JWT-auth')
   @Put(':id')
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   @ApiOperation({
     summary: 'Update a news article',
-    description: 'Update an existing news article by ID',
+    description: 'Update an existing news article by ID. Requires authentication.',
   })
   @ApiParam({
     name: 'id',
@@ -135,18 +156,30 @@ export class NewsController {
     description: 'News article not found',
     type: ErrorResponseDto,
   })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - JWT token missing or invalid',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - You can only update your own news',
+    type: ErrorResponseDto,
+  })
   async update(
     @Param('id') id: string,
     @Body() updateNewsDto: UpdateNewsDto,
+    @CurrentUser('sub') userId: string,
   ): Promise<NewsResponseDto> {
-    return this.newsService.update(id, updateNewsDto);
+    return this.newsService.update(id, updateNewsDto, userId);
   }
 
+  @ApiBearerAuth('JWT-auth')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete a news article',
-    description: 'Remove a news article from the system',
+    description: 'Remove a news article from the system. Requires authentication.',
   })
   @ApiParam({
     name: 'id',
@@ -162,7 +195,17 @@ export class NewsController {
     description: 'News article not found',
     type: ErrorResponseDto,
   })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.newsService.remove(id);
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - JWT token missing or invalid',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - You can only delete your own news',
+    type: ErrorResponseDto,
+  })
+  async remove(@Param('id') id: string, @CurrentUser('sub') userId: string): Promise<void> {
+    return this.newsService.remove(id, userId);
   }
 }

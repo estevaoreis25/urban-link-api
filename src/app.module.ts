@@ -6,6 +6,8 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { NewsModule } from './modules/news/news.module';
+import { UsersModule } from './modules/users/users.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { CacheConfigService } from './common/config/cache.config';
 
 @Module({
@@ -26,9 +28,13 @@ import { CacheConfigService } from './common/config/cache.config';
       password: process.env.DATABASE_PASSWORD,
       database: process.env.DATABASE_NAME,
       entities: [__dirname + '/**/*.entity{.ts,.js}'],
-      synchronize: true, // Apenas para desenvolvimento! Usar migrations em produção
+      synchronize: false, // IMPORTANT: Use migrations instead of auto-sync
+      migrations: [__dirname + '/database/migrations/*{.ts,.js}'],
+      migrationsRun: true, // Auto-run migrations on startup
       logging: process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test',
     }),
+    UsersModule,
+    AuthModule,
     NewsModule,
   ],
   controllers: [AppController],
