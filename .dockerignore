@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+npm-debug.log
+pnpm-debug.log
+yarn-error.log
+
+# Build
+dist/
+build/
+
+# Tests
+coverage/
+.nyc_output/
+test/
+**/*.spec.ts
+**/*.test.ts
+jest.config.js
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operational System
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# Temps
+tmp/
+temp/
+.cache/
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose*.yml
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Documentation
+README.md
+docs/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
